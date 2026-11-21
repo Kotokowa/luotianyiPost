@@ -1,4 +1,7 @@
 .chat-dialog{position:fixed}
+.chat-loading{display:inline-block;vertical-align:middle;width:11px;height:11px;margin-left:6px;border:1.5px solid #b9deef;border-top-color:currentColor;border-radius:50%;animation:chat-loading-spin .75s linear infinite}
+@keyframes chat-loading-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.chat-loading{animation-duration:1.8s}}
 .chat-identity{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:10px 0;font-size:10px;color:#436b82}
 .chat-identity .nickname-label{margin:0;gap:8px;flex-shrink:0}
 .chat-identity .nickname-label input{width:128px}

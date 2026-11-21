@@ -50,7 +50,7 @@
   <dialog id="chat-dialog" class="app-dialog chat-dialog" aria-labelledby="chat-title">
     <div id="chat-content" inert>
     <div class="dialog-heading"><div><span class="eyebrow">LITTLE CONVERSATIONS</span><h2 id="chat-title">云边聊天室 <span>✿</span></h2></div><button class="icon-button close-dialog" aria-label="关闭聊天室">×</button></div>
-    <div class="chat-status"><span><i></i> <span id="chat-location">本机小窝</span></span><span>把心情轻轻放下来</span></div>
+    <div class="chat-status"><span><i></i> <span id="chat-location">本机小窝</span><span id="chat-loading" class="chat-loading" aria-hidden="true" hidden></span></span><span>把心情轻轻放下来</span></div>
     <div class="messages" id="messages" role="log" aria-label="聊天消息" aria-live="polite"></div>
     <form id="chat-form">
       <div class="chat-identity"><label class="nickname-label" for="nickname">你的昵称<input id="nickname" maxlength="16" placeholder="路过的小云朵" autocomplete="nickname"><button id="nickname-edit" class="nickname-edit" type="button" aria-label="修改昵称" title="修改昵称"><svg class="fa-pen" viewBox="0 0 512 512" fill="currentColor" aria-hidden="true"><path d="M362.7 19.3L314.3 67.7 444.3 197.7l48.4-48.4c25-25 25-65.5 0-90.5L453.3 19.3c-25-25-65.5-25-90.5 0zm-71 71L58.6 323.5c-10.4 10.4-18 23.3-22.2 37.4L1 481.2C-1.5 489.7 .8 498.8 7 505s15.3 8.5 23.7 6.1l120.3-35.4c14.1-4.2 27-11.8 37.4-22.2L421.7 220.3 291.7 90.3z"/></svg></button></label><span class="chat-privacy">分享小想法时请注意不要涉及个人隐私、密码等</span></div>

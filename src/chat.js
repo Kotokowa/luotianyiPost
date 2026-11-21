@@ -20,6 +20,7 @@ export function initChatRoom(dialog, { storage, endpoint = CHAT_API, request = f
   const toggle = find('#chat-send-toggle');
   const menu = find('#chat-send-menu');
   const log = find('#messages');
+  const spinner = find('#chat-loading');
   const saved = storage.read(chatKey, []);
   let localMessages = Array.isArray(saved) ? saved.filter(validMessage) : [];
   const storedOwnMessages = storage.read(ownMessagesKey, []);
@@ -76,7 +77,14 @@ export function initChatRoom(dialog, { storage, endpoint = CHAT_API, request = f
     toggle.hidden = choice !== 'cloud';
     menu.hidden = true;toggle.setAttribute('aria-expanded', 'false');
     find('#chat-location').textContent = choice === 'cloud' ? '云边小窝' : '本机小窝';
+    updateLoading();
     input.setCustomValidity('');
+  }
+
+  function updateLoading() {
+    const visible = choice === 'cloud' && active && loading !== null;
+    spinner.hidden = !visible;
+    log.setAttribute('aria-busy', String(visible));
   }
 
   async function api(method, body) {
@@ -102,8 +110,9 @@ export function initChatRoom(dialog, { storage, endpoint = CHAT_API, request = f
         rememberOwn(received);
         cloudMessages = [...new Map([...received, ...cloudMessages].map(message => [message.id, message])).values()].sort((first, second) => first.time - second.time || first.id.localeCompare(second.id)).slice(-150);
         render();
-      } catch {} finally { loading = null; }
+      } catch {} finally { loading = null;updateLoading(); }
     })();
+    updateLoading();
     await loading;
   }
 
@@ -187,7 +196,7 @@ export function initChatRoom(dialog, { storage, endpoint = CHAT_API, request = f
     }
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) void refresh(); });
-  window.addEventListener('pagehide', () => { active = false;clearInterval(polling);polling = null; });
+  window.addEventListener('pagehide', () => { active = false;clearInterval(polling);polling = null;updateLoading(); });
   window.addEventListener('pageshow', event => {
     if (!event.persisted) return;
     choice = null;cloudMessages = [];active = dialog.open;
@@ -209,7 +218,8 @@ export function initChatRoom(dialog, { storage, endpoint = CHAT_API, request = f
       render();log.scrollTop = log.scrollHeight;
       if (choice === null) find('#chat-consent-cloud').focus({ preventScroll: true });
       else { void refresh();startPolling(); }
+      updateLoading();
     },
-    close() { active = false;clearInterval(polling);polling = null;menu.hidden = true;toggle.setAttribute('aria-expanded', 'false'); }
+    close() { active = false;clearInterval(polling);polling = null;menu.hidden = true;toggle.setAttribute('aria-expanded', 'false');updateLoading(); }
   };
 }

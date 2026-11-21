@@ -16,7 +16,7 @@ class Element {
   querySelectorAll() { return this.children; }
 }
 
-function setup(context, initial = new Map(), remoteMessages = []) {
+function setup(context, initial = new Map(), remoteMessages = [], request) {
   const originals = Object.fromEntries(['document', 'window', 'sessionStorage', 'BroadcastChannel', 'MutationObserver'].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   context.after(() => {
     for (const [key, descriptor] of Object.entries(originals)) {
@@ -44,17 +44,72 @@ function setup(context, initial = new Map(), remoteMessages = []) {
   const requests = [];
   const room = initChatRoom(dialog, {
     storage, endpoint: 'https://chat.example',
-    request: async (url, options) => {
+    request: request || (async (url, options) => {
       requests.push(options);
       const data = options.body ? { message: { ...JSON.parse(options.body), time: Date.now() } } : { messages: remoteMessages };
       return Response.json(data);
-    }
+    })
   });
   context.after(() => room.close());
   const click = selector => node(selector).events.get('click')();
   const submit = async text => { node('#message-input').value = text;await node('#chat-form').events.get('submit')({ preventDefault() {} }); };
   return { room, node, values, dialog, requests, click, submit, observe: () => observe(), cloud, local };
 }
+
+test('cloud loading indicator waits for the response body and hides after rendering', async context => {
+  let finish;
+  const chat = setup(context, new Map(), [], async () => ({ ok: true, json: () => new Promise(resolve => { finish = resolve; }) }));
+  chat.room.open();
+  assert.equal(chat.node('#chat-loading').hidden, true);
+  chat.click('#chat-consent-cloud');
+  assert.equal(chat.node('#chat-loading').hidden, false);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(chat.node('#chat-loading').hidden, false);
+  finish({ messages: [{ id: 'remote', name: '远方', text: '云端的小想法', time: 1 }] });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(chat.node('#chat-loading').hidden, true);
+  assert.equal(chat.node('#messages').children[0].children[1].textContent, '云端的小想法');
+});
+
+test('cloud loading indicator clears on failure and restarts on refresh', async context => {
+  let fail;
+  const chat = setup(context, new Map(), [], () => new Promise((resolve, reject) => { fail = reject; }));
+  chat.room.open();chat.click('#chat-consent-cloud');
+  assert.equal(chat.node('#chat-loading').hidden, false);
+  fail(new DOMException('Timed out', 'TimeoutError'));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(chat.node('#chat-loading').hidden, true);
+  globalThis.document.events.get('visibilitychange')();
+  assert.equal(chat.node('#chat-loading').hidden, false);
+  fail(new Error('Offline'));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(chat.node('#chat-loading').hidden, true);
+});
+
+test('reopening the dialog retains the indicator for an unfinished cloud request', async context => {
+  let finish;
+  const chat = setup(context, new Map(), [], () => new Promise(resolve => { finish = resolve; }));
+  chat.room.open();chat.click('#chat-consent-cloud');
+  chat.room.close();
+  assert.equal(chat.node('#chat-loading').hidden, true);
+  chat.room.open();
+  assert.equal(chat.node('#chat-loading').hidden, false);
+  finish(Response.json({ messages: [] }));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(chat.node('#chat-loading').hidden, true);
+});
+
+test('local consent hides the indicator even if an earlier cloud request is pending', async context => {
+  let finish;
+  const chat = setup(context, new Map(), [], () => new Promise(resolve => { finish = resolve; }));
+  chat.room.open();chat.click('#chat-consent-cloud');
+  globalThis.window.events.get('pageshow')({ persisted: true });
+  chat.click('#chat-consent-local');
+  assert.equal(chat.node('#chat-loading').hidden, true);
+  finish(Response.json({ messages: [] }));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(chat.node('#chat-loading').hidden, true);
+});
 
 test('local consent persists across dialog openings but resets for a new page instance', async context => {
   const chat = setup(context);
