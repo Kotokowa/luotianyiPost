@@ -17,7 +17,7 @@ const listeners = new Set();
 
 export function mirrorFor(source) {
   const match = String(source).match(/(?:^|\/)assets\/([\w-]+)\.(?:webp|png|svg)(?:[?#].*)?$/);
-  return match ? IMAGE_MIRRORS[match[1]] : undefined;
+  return match ? IMAGE_MIRRORS[match[1].replace(/-(?:\d+|poster)$/, '')] : undefined;
 }
 
 export function imageSources(source) {
@@ -127,18 +127,17 @@ export function initImageFallbacks(root = document) {
   void checkImageRegion();
   const observer = new IntersectionObserver(entries => {
     for (const entry of entries) if (entry.isIntersecting) { observer.unobserve(entry.target);load(entry.target); }
-  }, { rootMargin: '200px' });
-  function load(image) { void loadAssetImage(image, image.getAttribute('src')).catch(() => {}); }
-  for (const image of root.querySelectorAll('img[src]')) {
-    if (!mirrorFor(image.getAttribute('src'))) continue;
+  }, { rootMargin: '80px' });
+  function load(image) {
+    const source = image.dataset.retina && devicePixelRatio > 1.25 ? image.dataset.retina : image.dataset.asset || image.getAttribute('src');
+    void loadAssetImage(image, source).catch(() => {});
+  }
+  for (const image of root.querySelectorAll('img[src]:not(.hero-layer), img[data-asset]')) {
+    if (!mirrorFor(image.dataset.asset || image.getAttribute('src'))) continue;
     if (image.loading === 'lazy') observer.observe(image);else load(image);
   }
   for (const link of root.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]')) {
     const source = link.getAttribute('href');
     if (mirrorFor(source)) void raceImageSources(source, (candidate, signal) => decodeImage(candidate, signal)).then(image => { link.href = image.src; }).catch(() => {});
-  }
-  for (const element of root.querySelectorAll('.hero-art')) {
-    const source = getComputedStyle(element).backgroundImage.match(/url\(["']?([^"')]+)["']?\)/)?.[1];
-    if (source && mirrorFor(source)) void raceImageSources(source, (candidate, signal) => decodeImage(candidate, signal)).then(image => { element.style.backgroundImage = `url("${image.src}")`; }).catch(() => {});
   }
 }

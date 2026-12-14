@@ -1,7 +1,6 @@
 import { Runner, RULES } from './engine.js';
 import { createResultWriter } from './runner-copy.js';
-import { characterReady, drawLandscape, drawTianyi, drawBun, drawObstacle, renderRunner } from './pixels.js';
-import { initPaintRoom } from './paint.js';
+import { loadCharacter, loadCardPose, drawLandscape, drawTianyi, drawBun, drawObstacle, renderRunner } from './pixels.js';
 import { initChatRoom } from './chat.js';
 import { initFriendLinks } from './friends.js';
 
@@ -32,7 +31,7 @@ const paintDialog = $('#paint-dialog');
 const lyricsDialog = $('#lyrics-dialog');
 const campaignDialog = $('#campaign-dialog');
 const dialogsByHash = new Map([['#chat', chatDialog], ['#run', gameDialog], ['#paint', paintDialog], ['#lyrics', lyricsDialog], ['#campaign', campaignDialog]]);
-const paintRoom = initPaintRoom(paintDialog);
+let paintRoom;
 const canvas = $('#game-canvas');
 const ctx = canvas.getContext('2d');
 ctx.imageSmoothingEnabled = false;
@@ -249,8 +248,17 @@ function openDialog(dialog) {
     if (runner.state === 'running') runner.state = 'paused';
     showOverlay(runner.state === 'over' ? 'over' : runner.state === 'paused' ? 'paused' : 'idle');
     renderRunner(ctx, runner);
-  } else if (dialog === paintDialog) paintRoom.open();
-  else if (dialog === chatDialog) chatRoom.open();
+    loadCharacter().then(() => {
+      $('#start-game').disabled = false;
+      if (gameDialog.open) renderRunner(ctx, runner);
+    }).catch(error => { $('#overlay-text').textContent = error.message; });
+  } else if (dialog === paintDialog) {
+    import('./paint.js').then(({ initPaintRoom }) => {
+      if (!paintDialog.open) return;
+      paintRoom ??= initPaintRoom(paintDialog);
+      paintRoom.open();
+    }).catch(() => { $('#paint-status').textContent = '加载失败，请重新打开涂色室。'; });
+  } else if (dialog === chatDialog) chatRoom.open();
 }
 
 function closeDialog(updateHash = true) {
@@ -261,7 +269,7 @@ function closeDialog(updateHash = true) {
     saveBest();cancelAnimationFrame(animationId);animationId = 0;lastFrame = 0;
   }
   const dialog = openedDialog;openedDialog = null;dialog.close();
-  if (dialog === paintDialog) paintRoom.close();
+  if (dialog === paintDialog) paintRoom?.close();
   if (dialog === chatDialog) chatRoom.close();
   document.body.classList.remove('dialog-open');
   document.documentElement.classList.remove('dialog-open');
@@ -306,16 +314,18 @@ updateNavigation();
 
 const card = $('#card-scene');const cardCtx = card.getContext('2d');
 cardCtx.imageSmoothingEnabled = false;
-function drawCard() {
+function drawCard(sprite) {
   drawLandscape(cardCtx,660,300,95);
-  drawTianyi(cardCtx,240,112,{scale:1.4,frame:0});
+  drawTianyi(cardCtx,240,112,{scale:1.4,frame:0,sprite});
   drawBun(cardCtx,425,168,1.35);
   drawObstacle(cardCtx,{x:540,y:190,type:'fork'});
   drawObstacle(cardCtx,{x:385,y:94,type:'cloud'});
 }
-drawCard();
-characterReady.then(() => {
-  $('#start-game').disabled = false;
-  drawCard();renderRunner(ctx, runner);
-}).catch(error => { $('#overlay-text').textContent = error.message; });
+const cardObserver = new IntersectionObserver(entries => {
+  if (!entries.some(entry => entry.isIntersecting)) return;
+  cardObserver.disconnect();
+  drawCard();
+  loadCardPose().then(drawCard).catch(() => loadCharacter().then(() => drawCard()).catch(() => {}));
+}, { rootMargin: '160px' });
+cardObserver.observe(card);
 refreshHUD();route();

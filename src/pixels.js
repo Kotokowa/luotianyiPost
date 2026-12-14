@@ -3,10 +3,20 @@ import { RULES } from './engine.js';
 
 const character = new Image();
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-export const characterReady = loadAssetImage(character, new URL('../assets/tianyi-run.webp', import.meta.url).href).then(() => character.decode());
+let characterReady;
+export function loadCharacter() {
+  return characterReady ??= loadAssetImage(character, new URL('../assets/tianyi-run.webp', import.meta.url).href)
+    .then(() => character.decode()).catch(error => { characterReady = null;throw error; });
+}
 
-export function drawTianyi(ctx, x, y, { scale = 1, frame = 0, jumping = false, ducking = false } = {}) {
-  if (!character.complete || !character.naturalWidth) return;
+export async function loadCardPose() {
+  const pose = await loadAssetImage(new Image(), './assets/tianyi-run-poster.webp');
+  await pose.decode();
+  return pose;
+}
+
+export function drawTianyi(ctx, x, y, { scale = 1, frame = 0, jumping = false, ducking = false, sprite = character } = {}) {
+  if (!sprite.complete || !sprite.naturalWidth) return;
   frame = jumping ? 3 : ((frame % 12) + 12) % 12;
   ctx.save();
   ctx.imageSmoothingEnabled = true;
@@ -15,9 +25,11 @@ export function drawTianyi(ctx, x, y, { scale = 1, frame = 0, jumping = false, d
   if (ducking) {
     ctx.translate(0, 88);
     ctx.transform(1, 0, -.28, .57, 0, 0);
-    ctx.drawImage(character, (frame % 4) * 256, Math.floor(frame / 4) * 288, 256, 288, -7, -94, 90, 94);
+    ctx.drawImage(sprite, (frame % 4) * 256, Math.floor(frame / 4) * 288, 256, 288, -7, -94, 90, 94);
+  } else if (sprite.naturalWidth < 256) {
+    ctx.drawImage(sprite, 0, -5, 84, 94);
   } else {
-    ctx.drawImage(character, (frame % 4) * 256, Math.floor(frame / 4) * 288, 256, 288, 0, -5, 84, 94);
+    ctx.drawImage(sprite, (frame % 4) * 256, Math.floor(frame / 4) * 288, 256, 288, 0, -5, 84, 94);
   }
   ctx.restore();
 }

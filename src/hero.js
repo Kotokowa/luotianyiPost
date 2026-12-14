@@ -50,6 +50,10 @@ export async function initHero(hero) {
   if (!hero) return;
   const tianyi = hero.querySelector('.hero-tianyi');
   const keyboard = hero.querySelector('.hero-keyboard');
+  if (matchMedia('(max-width: 850px)').matches) {
+    keyboard.dataset.src = './assets/hero-keyboard-960.webp';
+    keyboard.dataset.bytes = '27958';
+  }
   const config = previewConfig();
   hero.style.setProperty('--hero-pivot-x', `${config.pivotX / config.width * 100}%`);
   hero.style.setProperty('--hero-pivot-y', `${config.pivotY / config.height * 100}%`);
@@ -64,7 +68,7 @@ export async function initHero(hero) {
   let ready = false;
   let pending = false;
   let controller;
-  let inView = hero.getBoundingClientRect().bottom > 0;
+  let inView = false;
 
   function stop() {
     version++;

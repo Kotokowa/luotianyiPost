@@ -4,6 +4,7 @@ import { moderateMessage } from './moderation.js';
 const chatKey = 'luoty.chat.messages.v1';
 const ownKey = 'luoty.chat.shared.v1';
 const ownMessagesKey = 'luoty.chat.own-messages.v1';
+const pollInterval = 5000;
 
 export function validMessage(value) {
   return value && typeof value.id === 'string' && value.id.length <= 100 && typeof value.name === 'string' && value.name.length <= 16 && typeof value.text === 'string' && value.text.length <= 500 && Number.isSafeInteger(value.time) && value.time >= 0;
@@ -26,6 +27,7 @@ export function initChatRoom(dialog, { storage, endpoint = CHAT_API, request = f
   const storedOwnMessages = storage.read(ownMessagesKey, []);
   let ownMessages = Array.isArray(storedOwnMessages) ? storedOwnMessages.filter(validMessage) : [];
   let cloudMessages = [];
+  let cursor = null, pollDelay = pollInterval, background = false;
   const storedOwn = storage.read(ownKey, []);
   const ownIds = new Set([...(Array.isArray(storedOwn) ? storedOwn.filter(value => typeof value === 'string') : []), ...ownMessages.map(message => message.id)]);
   const storedName = storage.read('luoty.chat.nickname.v1', '');
@@ -38,6 +40,7 @@ export function initChatRoom(dialog, { storage, endpoint = CHAT_API, request = f
   try { channel = new BroadcastChannel('luoty-chat');channel.onmessage = event => receiveLocal(event.data); } catch {}
 
   function render() {
+    if (!active) return;
     const nearBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
     const messages = [...new Map([...localMessages, ...ownMessages, ...(choice === 'cloud' ? cloudMessages : [])].map(message => [message.id, message])).values()].sort((first, second) => first.time - second.time || first.id.localeCompare(second.id));
     log.replaceChildren();
@@ -82,14 +85,15 @@ export function initChatRoom(dialog, { storage, endpoint = CHAT_API, request = f
   }
 
   function updateLoading() {
-    const visible = choice === 'cloud' && active && loading !== null;
+    const visible = choice === 'cloud' && active && loading !== null && !background;
     spinner.hidden = !visible;
     log.setAttribute('aria-busy', String(visible));
   }
 
   async function api(method, body) {
     if (!endpoint) throw new Error('云端暂时无法连接');
-    const response = await request(`${endpoint.replace(/\/$/, '')}/messages`, {
+    const query = method === 'GET' && cursor !== null ? `?after=${cursor}` : '';
+    const response = await request(`${endpoint.replace(/\/$/, '')}/messages${query}`, {
       method, credentials: 'omit', signal: AbortSignal.timeout(15000),
       ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {})
     });
@@ -97,36 +101,49 @@ export function initChatRoom(dialog, { storage, endpoint = CHAT_API, request = f
       const data = await response.json().catch(() => null);
       throw new Error(response.status === 400 && typeof data?.error === 'string' ? data.error : '云端暂时无法连接');
     }
-    return response.json();
+    return response.status === 204 ? null : response.json();
   }
 
-  async function refresh() {
-    if (choice !== 'cloud' || !active || document.hidden || loading) return;
-    loading = (async () => {
-      try {
-        const data = await api('GET');
-        if (!Array.isArray(data.messages)) return;
-        const received = data.messages.filter(validMessage);
-        rememberOwn(received);
-        cloudMessages = [...new Map([...received, ...cloudMessages].map(message => [message.id, message])).values()].sort((first, second) => first.time - second.time || first.id.localeCompare(second.id)).slice(-150);
-        render();
-      } catch {} finally { loading = null;updateLoading(); }
-    })();
+  async function refresh(silent = false) {
+    if (choice !== 'cloud' || !active || document.hidden) return;
+    if (loading) {
+      if (!silent) { background = false;updateLoading(); }
+      return;
+    }
+    clearTimeout(polling);
+    background = silent && cursor !== null;
+    const current = loading = api('GET');
     updateLoading();
-    await loading;
+    try {
+      const data = await current;
+      if (loading !== current || choice !== 'cloud') return;
+      pollDelay = pollInterval;
+      if (!data || !Array.isArray(data.messages)) return;
+      const received = data.messages.filter(validMessage);
+      if (Number.isSafeInteger(data.cursor) && data.cursor >= (cursor ?? 0)) cursor = data.cursor;
+      else pollDelay = 30000;
+      const known = new Set(cloudMessages.map(message => message.id));
+      const additions = received.filter(message => !known.has(message.id));
+      if (!additions.length) return;
+      rememberOwn(additions);
+      cloudMessages = [...cloudMessages, ...additions].sort((first, second) => first.time - second.time || first.id.localeCompare(second.id)).slice(-150);
+      render();
+    } catch {
+      if (loading === current) pollDelay = Math.min(pollDelay * 2, 60000);
+    } finally {
+      if (loading === current) {
+        loading = null;updateLoading();
+        if (active && choice === 'cloud' && !document.hidden) polling = setTimeout(() => void refresh(true), pollDelay);
+      }
+    }
   }
 
   function choose(value) {
     choice = value === 'cloud' ? 'cloud' : 'local';
     content.inert = false;consent.hidden = true;
     setMode(choice);render();
-    if (choice === 'cloud') { void refresh();startPolling(); }
+    if (choice === 'cloud') void refresh();
     input.focus({ preventScroll: true });
-  }
-
-  function startPolling() {
-    clearInterval(polling);
-    if (active && choice === 'cloud') polling = setInterval(() => void refresh(), 30000);
   }
 
   find('#chat-consent-cloud').addEventListener('click', () => choose('cloud'));
@@ -195,10 +212,11 @@ export function initChatRoom(dialog, { storage, endpoint = CHAT_API, request = f
       if (Array.isArray(messages)) { ownMessages = messages.filter(validMessage);for (const message of ownMessages) ownIds.add(message.id);render(); }
     }
   });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) void refresh(); });
-  window.addEventListener('pagehide', () => { active = false;clearInterval(polling);polling = null;updateLoading(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) clearTimeout(polling);else void refresh(); });
+  window.addEventListener('pagehide', () => { active = false;clearTimeout(polling);loading = null;updateLoading(); });
   window.addEventListener('pageshow', event => {
     if (!event.persisted) return;
+    clearTimeout(polling);loading = null;cursor = null;pollDelay = pollInterval;
     choice = null;cloudMessages = [];active = dialog.open;
     content.inert = true;consent.hidden = false;setMode('local');render();
     if (active && dialog.contains(consent)) find('#chat-consent-cloud').focus({ preventScroll: true });
@@ -217,9 +235,9 @@ export function initChatRoom(dialog, { storage, endpoint = CHAT_API, request = f
       consent.hidden = choice !== null;
       render();log.scrollTop = log.scrollHeight;
       if (choice === null) find('#chat-consent-cloud').focus({ preventScroll: true });
-      else { void refresh();startPolling(); }
+      else void refresh();
       updateLoading();
     },
-    close() { active = false;clearInterval(polling);polling = null;menu.hidden = true;toggle.setAttribute('aria-expanded', 'false');updateLoading(); }
+    close() { active = false;clearTimeout(polling);menu.hidden = true;toggle.setAttribute('aria-expanded', 'false');updateLoading(); }
   };
 }

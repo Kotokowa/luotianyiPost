@@ -12,12 +12,24 @@
   <link rel="stylesheet" href="./hero.css">
   <link rel="stylesheet" href="./chat.css">
   <link rel="stylesheet" href="./friends.css">
-  <link rel="preload" href="./assets/tianyi-run.webp" as="image" type="image/webp">
+  <link rel="preload" href="./assets/hero-keyboard-960.webp" media="(max-width: 850px)" as="fetch" crossorigin fetchpriority="high">
+  <link rel="preload" href="./assets/hero-keyboard-1600.webp" media="(width > 850px)" as="fetch" crossorigin fetchpriority="high">
+  <link rel="modulepreload" href="./src/hero.js">
+  <link rel="modulepreload" href="./src/hero-loader.js">
+  <link rel="modulepreload" href="./src/image-sources.js">
+  <link rel="modulepreload" href="./src/engine.js">
+  <link rel="modulepreload" href="./src/pixels.js">
+  <link rel="modulepreload" href="./src/runner-copy.js">
+  <link rel="modulepreload" href="./src/friends.js">
+  <link rel="modulepreload" href="./src/chat.js">
+  <link rel="modulepreload" href="./src/chat-config.js">
+  <link rel="modulepreload" href="./src/moderation.js">
+  <link rel="modulepreload" href="./src/moderation-words.js">
   <script type="module" src="./src/image-entry.js"></script>
 </head>
 <body>
   <header class="topbar" id="topbar">
-    <a class="brand" href="#home" aria-label="小洛包次元首页"><img class="brand-mark" src="./assets/tiandian-original.webp" width="750" height="600" alt=""><span>小洛包次元<small>LUOTY'S LITTLE WORLD</small></span></a>
+    <a class="brand" href="#home"><img class="brand-mark" src="./assets/tiandian-original-208.webp" width="750" height="600" alt=""><span>小洛包次元<small>LUOTY'S LITTLE WORLD</small></span></a>
     <nav aria-label="主导航"><a class="nav-link active" href="#home">首页</a><a class="nav-link" href="#explore">发现小美好</a><div class="friend-links"><button class="friends-toggle" type="button" aria-expanded="false" aria-controls="friends-panel">友链<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="friends-panel" class="friends-panel" inert><div class="friends-clip"><div class="friends-list"><a href="https://space.bilibili.com/36081646/dynamic" target="_blank" rel="noopener noreferrer">洛天依动态</a><a href="https://www.vsqx.top" target="_blank" rel="noopener noreferrer">vsqx分享平台</a><a href="https://bbs.lty.fan/" target="_blank" rel="noopener noreferrer">v次元</a><a href="https://luo.tuan-zi.cn/" target="_blank" rel="noopener noreferrer">小洛游戏屋</a><a href="mailto:feedback@luoty.vip">反馈邮箱</a></div></div></div></div><a class="nav-game" href="#run"><span class="tiny-star">✧</span> 一起跑跑 <span aria-hidden="true">↗</span></a></nav>
   </header>
   <main>
@@ -25,21 +37,21 @@
       <h1 id="hero-title" class="sr-only">欢迎来到小洛包次元</h1>
       <div class="hero-art" aria-busy="true" aria-hidden="true">
         <div class="hero-scene" id="hero-scene">
-          <img class="hero-layer hero-tianyi" data-src="./assets/hero-tianyi.webp" data-bytes="954128" width="2560" height="1664" alt="洛天依伸出手，琴键在身前轻盈环绕" decoding="async">
-          <img class="hero-layer hero-keyboard" data-src="./assets/hero-keyboard.webp" data-bytes="310600" width="2560" height="1664" alt="" decoding="async">
+          <img class="hero-layer hero-tianyi" src="./assets/hero-tianyi-1600.webp" srcset="./assets/hero-tianyi-960.webp 960w, ./assets/hero-tianyi-1280.webp 1280w, ./assets/hero-tianyi-1600.webp 1600w" sizes="(max-width: 680px) 132vw, min(100vw, max(790px, calc(153.85svh - 236px)))" fetchpriority="high" data-bytes="175370" width="2560" height="1664" alt="洛天依伸出手，琴键在身前轻盈环绕" decoding="async">
+          <img class="hero-layer hero-keyboard" data-src="./assets/hero-keyboard-1600.webp" data-bytes="57498" width="2560" height="1664" alt="" decoding="async">
         </div>
       </div>
       <p class="hero-development">网站正在开发中，预计 2026 年底完成。</p>
-      <div class="hero-loader" id="hero-loader" role="progressbar" aria-label="头图加载" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><img src="./assets/tiandian-original.webp" width="750" height="600" alt="" decoding="async"></div>
+      <div class="hero-loader" id="hero-loader" role="progressbar" aria-label="头图加载" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><img src="./assets/tiandian-original-208.webp" width="750" height="600" alt="" decoding="async"></div>
       <button class="hero-retry" id="hero-retry" type="button" hidden>重新加载头图 ↻</button>
       <a class="scroll-cue" href="#explore" aria-label="向下探索"><svg viewBox="0 0 30 18" aria-hidden="true"><path d="m4 4 11 10L26 4"/></svg></a>
     </section>
     <section class="explore" id="explore" aria-labelledby="explore-title">
-      <div class="section-top"><div><div class="eyebrow"><span></span> MAKE YOURSELF AT HOME</div><h2 id="explore-title">今天，想玩点什么<span>？</span></h2><p>小小的快乐，在这里慢慢收集。</p></div><span class="section-doodle" aria-hidden="true"><span class="tiandian-lemon"><img src="./assets/tiandian-pink-lemon.webp" width="900" height="1300" alt="" decoding="async"></span><small>HAVE A NICE DAY</small></span></div>
+      <div class="section-top"><div><div class="eyebrow"><span></span> MAKE YOURSELF AT HOME</div><h2 id="explore-title">今天，想玩点什么<span>？</span></h2><p>小小的快乐，在这里慢慢收集。</p></div><span class="section-doodle" aria-hidden="true"><span class="tiandian-lemon"><img data-asset="./assets/tiandian-pink-lemon-264.webp" loading="lazy" width="900" height="1300" alt="" decoding="async"></span><small>HAVE A NICE DAY</small></span></div>
       <div class="module-grid">
         <a class="module-card chat-card" href="#chat"><div class="card-art chat-art"><span class="art-label">GOOD WORDS, GOOD MOOD</span><div class="chat-bubble bubble-one">今天也要元气满满 <span>✦</span></div><div class="chat-bubble bubble-two"><span class="little-flower">✿</span> 来聊点开心的吧～</div><div class="floating-heart">♡</div><span class="art-spark spark-one">✧</span><span class="art-spark spark-two">✳</span><span class="card-pill"><i></i> 留一点温柔在这里</span></div><div class="card-body"><div class="card-number">01 <span>/ LITTLE CONVERSATIONS</span></div><div class="card-heading"><h3>云边聊天室</h3><span class="circle-arrow" aria-hidden="true">↗</span></div><p>碎碎念、小心情，都有地方安放。</p><span class="card-action">坐下来聊聊 <span aria-hidden="true">→</span></span></div></a>
         <a class="module-card run-card" href="#run"><div class="card-art run-art"><span class="art-label">A LITTLE RUN, A LITTLE FUN</span><canvas id="card-scene" width="660" height="300" aria-label="像素洛天依在云朵与草地间奔跑"></canvas><span class="card-pill">♥ ♥ ♥ <span>快乐满格</span></span><span class="pixel-hi" aria-hidden="true">LET'S GO!</span></div><div class="card-body"><div class="card-number">02 <span>/ CATCH THE LITTLE JOYS</span></div><div class="card-heading"><h3>小洛快跑</h3><span class="circle-arrow" aria-hidden="true">↗</span></div><p>和小洛一起追风，顺便捡一笼快乐。</p><span class="card-action">出发，去追风 <span aria-hidden="true">→</span></span></div></a>
-        <a class="module-card paint-card" href="#paint"><div class="card-art paint-art"><span class="art-label">A PIXEL OF INSPIRATION</span><div class="paint-cover-grid" aria-hidden="true"></div><span class="paint-cover-spark" aria-hidden="true">✦</span><img class="paint-character" src="./assets/tianyi-paint.webp" alt="穿蓝色上衣的小洛，拿着画笔和调色盘" loading="lazy"><span class="cover-swatches" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="card-pill">一格一格，画出喜欢</span></div><div class="card-body"><div class="card-number">03 <span>/ COLOUR YOUR LITTLE WORLD</span></div><div class="card-heading"><h3>小洛涂色室</h3><span class="circle-arrow" aria-hidden="true">↗</span></div><p>像素绘画、图片转换，也可以制作拼豆图纸。</p><span class="card-action">拿起小画笔 <span aria-hidden="true">→</span></span></div></a>
+        <a class="module-card paint-card" href="#paint"><div class="card-art paint-art"><span class="art-label">A PIXEL OF INSPIRATION</span><div class="paint-cover-grid" aria-hidden="true"></div><span class="paint-cover-spark" aria-hidden="true">✦</span><img class="paint-character" data-asset="./assets/tianyi-paint-432.webp" data-retina="./assets/tianyi-paint-720.webp" width="900" height="931" alt="穿蓝色上衣的小洛，拿着画笔和调色盘" loading="lazy"><span class="cover-swatches" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="card-pill">一格一格，画出喜欢</span></div><div class="card-body"><div class="card-number">03 <span>/ COLOUR YOUR LITTLE WORLD</span></div><div class="card-heading"><h3>小洛涂色室</h3><span class="circle-arrow" aria-hidden="true">↗</span></div><p>像素绘画、图片转换，也可以制作拼豆图纸。</p><span class="card-action">拿起小画笔 <span aria-hidden="true">→</span></span></div></a>
         <a class="module-card lyrics-card" href="#lyrics"><div class="card-art lyrics-art"><span class="art-label">A VERSE, A LITTLE CONNECTION</span><div class="lyric-sheet" aria-hidden="true"><span>♪</span><i></i><i></i><i></i><b>权御天下</b></div><span class="lyric-orbit" aria-hidden="true">♫</span></div><div class="card-body"><div class="card-number">04 <span>/ FOLLOW THE MELODY</span></div><div class="card-heading"><h3>飞花令 /<br>歌词接龙助手</h3><span class="circle-arrow" aria-hidden="true">↗</span></div><span class="card-action">翻开歌页 <span aria-hidden="true">→</span></span></div></a>
         <a class="module-card campaign-card" href="#campaign"><div class="card-art campaign-art"><span class="art-label">LET LITTLE VOICES TRAVEL</span><svg class="campaign-symbol" viewBox="0 0 180 140" fill="none" aria-hidden="true"><circle cx="90" cy="70" r="58" fill="#fff" fill-opacity=".65"/><path d="M46 59h30l53-23v67L76 80H46a10 10 0 0 1-10-10v-1a10 10 0 0 1 10-10Z" fill="#6cf" stroke="#2f8bb4" stroke-width="2" stroke-linejoin="round"/><path d="m57 81 7 27h18l-8-27" fill="#9ce3d7" stroke="#2f8bb4" stroke-width="2" stroke-linejoin="round"/><path d="M130 36v67M143 48l12-7m-9 28h17m-20 21 12 8" stroke="#2f8bb4" stroke-width="3" stroke-linecap="round"/><path d="m29 38 3-8 3 8 8 3-8 3-3 8-3-8-8-3 8-3Z" fill="#74cfbc"/></svg></div><div class="card-body"><div class="card-number">05 <span>/ BRING GOOD THINGS TOGETHER</span></div><div class="card-heading"><h3>众筹宣发</h3><span class="circle-arrow" aria-hidden="true">↗</span></div><span class="card-action">打开看看 <span aria-hidden="true">→</span></span></div></a>
       </div>

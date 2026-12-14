@@ -4,6 +4,14 @@ import { loadHeroImages } from '../src/hero-loader.js';
 
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
+test('the browser-discovered hero layer is reused without a second fetch', async () => {
+  const image = { dataset: { bytes: '100' }, src: 'https://luoty.vip/assets/hero-tianyi-1600.webp', decode: async () => {} };
+  const progress = [];
+  await loadHeroImages([image], value => progress.push(value), { request: () => assert.fail('duplicate hero download') });
+  assert.equal(progress.at(-1), 100);
+  assert.ok(image.src.endsWith('hero-tianyi-1600.webp'));
+});
+
 test('combined progress follows received bytes and completes only after both images decode', async () => {
   const streams = new Map();
   const decoders = [];

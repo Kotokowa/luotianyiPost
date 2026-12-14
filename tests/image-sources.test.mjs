@@ -11,6 +11,9 @@ test('all nine mirror mappings retain the original path and accept PNG or WebP n
   assert.equal(mirrorFor('./assets/tianyi-paint.png'), mirrorFor('https://luoty.vip/assets/tianyi-paint.webp'));
   assert.deepEqual(imageSources(source), [source, IMAGE_MIRRORS['hero-tianyi']]);
   assert.equal(mirrorFor('./unrelated.png'), undefined);
+  assert.equal(mirrorFor('./assets/hero-tianyi-1280.webp'), IMAGE_MIRRORS['hero-tianyi']);
+  assert.equal(mirrorFor('./assets/tianyi-run-poster.webp'), IMAGE_MIRRORS['tianyi-run']);
+  assert.equal(mirrorFor('./assets/tiandian-pink-lemon-264.webp'), IMAGE_MIRRORS['tiandian-pink-lemon']);
 });
 
 test('fast primary images never request the backup', async () => {

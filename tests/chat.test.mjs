@@ -111,6 +111,37 @@ test('local consent hides the indicator even if an earlier cloud request is pend
   assert.equal(chat.node('#chat-loading').hidden, true);
 });
 
+test('only visible cloud rooms poll for deltas, without advancing past others on POST', async context => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  const tick = () => new Promise(resolve => setImmediate(resolve));
+  const reads = [];
+  const chat = setup(context, new Map(), [], async (url, options) => {
+    if (options.method === 'POST') return Response.json({ message: { ...JSON.parse(options.body), time: 30 } });
+    reads.push(url);
+    if (reads.length === 1) return Response.json({ cursor: 10, messages: [{ id: 'first', name: '云', text: '最初', time: 10 }] });
+    if (reads.length === 2) return new Response(null, { status: 204 });
+    return Response.json({ cursor: 20, messages: [{ id: 'second', name: '云', text: '新增', time: 20 }] });
+  });
+  chat.room.open();chat.click('#chat-consent-cloud');await tick();
+  assert.deepEqual(reads, ['https://chat.example/messages']);
+  const row = chat.node('#messages').children[0];
+  context.mock.timers.tick(5000);await tick();
+  assert.equal(reads[1], 'https://chat.example/messages?after=10');
+  assert.equal(chat.node('#messages').children[0], row);
+  await chat.submit('自己分享');
+  document.hidden = true;document.events.get('visibilitychange')();
+  context.mock.timers.tick(30000);await tick();
+  assert.equal(reads.length, 2);
+  document.hidden = false;document.events.get('visibilitychange')();await tick();
+  assert.equal(reads[2], reads[1]);
+  assert.deepEqual(chat.node('#messages').children.map(entry => entry.children[1].textContent), ['最初', '新增', '自己分享']);
+  chat.room.close();context.mock.timers.tick(30000);await tick();
+  assert.equal(reads.length, 3);
+  chat.room.open();await tick();
+  assert.equal(reads[3], 'https://chat.example/messages?after=20');
+  assert.equal(chat.node('#messages').children.length, 3);
+});
+
 test('local consent persists across dialog openings but resets for a new page instance', async context => {
   const chat = setup(context);
   chat.room.open();

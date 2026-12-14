@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../cloudflare/worker.js';
+import { DatabaseSync } from 'node:sqlite';
+import { readFileSync } from 'node:fs';
 
 function database() {
   const rows = new Map();
@@ -71,6 +73,43 @@ test('invalid payloads and unsupported origins cannot write to D1', async () => 
 test('database failure returns an error rather than a false successful send', async () => {
   const env = { DB: { prepare() { throw new Error('Daily quota exhausted'); } }, ALLOWED_ORIGINS: 'https://luoty.vip' };
   assert.equal((await worker.fetch(request('GET'), env)).status, 503);
+});
+
+test('indexed incremental reads cover concurrent timestamps, retries and empty responses', async context => {
+  const db = new DatabaseSync(':memory:');
+  context.after(() => db.close());
+  db.exec(readFileSync(new URL('../cloudflare/schema.sql', import.meta.url), 'utf8'));
+  const statements = [];
+  const env = { DB: { prepare(sql) {
+    statements.push(sql);
+    const statement = db.prepare(sql.replace(/\?\d+/g, '?'));
+    let values = [];
+    return {
+      bind(...args) { values = args;return this; },
+      run: () => statement.run(...values),
+      first: () => statement.get(...values),
+      all: () => ({ results: statement.all(...values) })
+    };
+  } }, ALLOWED_ORIGINS: 'https://luoty.vip' };
+  const read = query => worker.fetch(new Request('https://chat.example/messages' + query, { headers: { Origin: env.ALLOWED_ORIGINS } }), env);
+  const send = id => worker.fetch(request('POST', { id, name: '云', text: '测试' }), env);
+  context.mock.method(Date, 'now', () => 5000);
+  assert.deepEqual(await (await read('')).json(), { messages: [], cursor: 0 });
+  await send('zzzzzzzzzzzzzzzz');
+  const initial = await (await read('')).json();
+  assert.equal(initial.cursor, 5000);
+  await send('aaaaaaaaaaaaaaaa');
+  await send('zzzzzzzzzzzzzzzz');
+  const update = await (await read('?after=5000')).json();
+  assert.deepEqual(update.messages.map(message => message.id), ['aaaaaaaaaaaaaaaa']);
+  assert.equal(update.cursor, 5001);
+  const empty = await read('?after=5001');
+  assert.equal(empty.status, 204);
+  assert.equal(await empty.text(), '');
+  assert.equal(empty.headers.get('Access-Control-Allow-Origin'), env.ALLOWED_ORIGINS);
+  const plan = db.prepare('EXPLAIN QUERY PLAN ' + statements.at(-1).replace('?1', '?')).all(5001);
+  assert.match(plan[0].detail, /SEARCH messages USING INDEX messages_time/);
+  for (const query of ['?after=-1', '?after=1.1', '?after=NaN', '?after=9007199254740992']) assert.equal((await read(query)).status, 400);
 });
 
 test('backend independently rejects blocked words and forbidden sites without writing data', async () => {

@@ -16,8 +16,15 @@ export default {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...headers, 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400' } });
     try {
       if (request.method === 'GET') {
-        const result = await env.DB.prepare('SELECT id, name, text, time FROM messages ORDER BY time DESC, id DESC LIMIT 150').all();
-        return json({ messages: result.results.reverse() }, 200, headers);
+        const after = url.searchParams.get('after');
+        if (after !== null && (!/^\d+$/.test(after) || !Number.isSafeInteger(Number(after)))) return json({ error: 'Invalid cursor' }, 400, headers);
+        const query = after === null
+          ? env.DB.prepare('SELECT id, name, text, time FROM messages ORDER BY time DESC, id DESC LIMIT 150')
+          : env.DB.prepare('SELECT id, name, text, time FROM messages WHERE time > ?1 ORDER BY time DESC, id DESC LIMIT 150').bind(Number(after));
+        const { results } = await query.all();
+        if (after !== null && !results.length) return new Response(null, { status: 204, headers: { ...headers, 'Cache-Control': 'no-store' } });
+        const cursor = results[0]?.time ?? 0;
+        return json({ messages: results.reverse(), cursor }, 200, headers);
       }
       if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405, { ...headers, Allow: 'GET, POST, OPTIONS' });
       if (!request.headers.get('Content-Type')?.toLowerCase().startsWith('application/json')) return json({ error: 'Expected JSON' }, 415, headers);
@@ -32,7 +39,11 @@ export default {
       const checked = moderateMessage({ name: rawName, text: rawText });
       if (checked.error) return json({ error: checked.error, field: checked.field }, 400, headers);
       const { name, text } = checked;
-      await env.DB.prepare('INSERT INTO messages (id, name, text, time) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(id) DO NOTHING').bind(data.id, name, text, Date.now()).run();
+      await env.DB.prepare(`
+        INSERT INTO messages (id, name, text, time)
+        VALUES (?1, ?2, ?3, MAX(?4, COALESCE((SELECT MAX(time) + 1 FROM messages), 0)))
+        ON CONFLICT(id) DO NOTHING
+      `).bind(data.id, name, text, Date.now()).run();
       const message = await env.DB.prepare('SELECT id, name, text, time FROM messages WHERE id = ?1').bind(data.id).first();
       return json({ message }, 200, headers);
     } catch { return json({ error: 'Cloud unavailable' }, 503, headers); }
