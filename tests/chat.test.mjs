@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { initChatRoom, validMessage } from '../src/chat.js';
+import { initChatRoom, randomNickname, validMessage } from '../src/chat.js';
+import { moderateMessage } from '../src/moderation.js';
 
 class Element {
   constructor() { this.events = new Map();this.children = [];this.hidden = false;this.value = '';this.dataset = {};this.scrollHeight = 0;this.scrollTop = 0;this.clientHeight = 200; }
@@ -55,6 +56,51 @@ function setup(context, initial = new Map(), remoteMessages = [], request) {
   const submit = async text => { node('#message-input').value = text;await node('#chat-form').events.get('submit')({ preventDefault() {} }); };
   return { room, node, values, dialog, requests, click, submit, observe: () => observe(), cloud, local };
 }
+
+test('all 4096 default names fit the field and pass chat moderation', () => {
+  const names = new Set();
+  for (let prefix = 0; prefix < 64; prefix++) {
+    for (let suffix = 0; suffix < 64; suffix++) {
+      const draws = [prefix / 64, suffix / 64];
+      const name = randomNickname(() => draws.shift());
+      assert.match(name, /^[^的]{2,3}的[^的]{2,3}$/u);
+      assert.equal(moderateMessage({ name, text: '你好' }).name, name);
+      names.add(name);
+    }
+  }
+  assert.equal(names.size, 4096);
+});
+
+test('legacy defaults become a page-local nickname shared by cloud and private sends', async context => {
+  const key = 'luoty.chat.nickname.v1';
+  const chat = setup(context, new Map([[key, '路过的小云朵']]));
+  const nickname = chat.node('#nickname');
+  assert.equal(nickname.value, '');
+  chat.room.open();chat.click('#chat-consent-cloud');
+  const displayed = nickname.placeholder;
+  await chat.submit('分享');
+  assert.equal(JSON.parse(chat.requests.find(request => request.method === 'POST').body).name, displayed);
+  chat.room.close();chat.room.open();
+  chat.local.events.get('click')();
+  await chat.submit('只留本地');
+  assert.equal(chat.values.get('luoty.chat.messages.v1')[0].name, displayed);
+  assert.equal(chat.values.get(key), '');
+});
+
+test('manual names persist until cleared and the next message uses the displayed default', async context => {
+  const key = 'luoty.chat.nickname.v1';
+  const chat = setup(context, new Map([[key, '自选昵称']]));
+  chat.room.open();chat.click('#chat-consent-local');
+  const nickname = chat.node('#nickname');
+  assert.equal(nickname.value, '自选昵称');
+  nickname.value = '小蓝';
+  await chat.submit('第一条');
+  assert.equal(chat.values.get(key), '小蓝');
+  nickname.value = '  ';
+  await chat.submit('第二条');
+  assert.equal(nickname.value, '');
+  assert.equal(chat.values.get('luoty.chat.messages.v1').at(-1).name, nickname.placeholder);
+});
 
 test('cloud loading indicator waits for the response body and hides after rendering', async context => {
   let finish;

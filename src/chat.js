@@ -4,7 +4,34 @@ import { moderateMessage } from './moderation.js';
 const chatKey = 'luoty.chat.messages.v1';
 const ownKey = 'luoty.chat.shared.v1';
 const ownMessagesKey = 'luoty.chat.own-messages.v1';
+const nicknameKey = 'luoty.chat.nickname.v1';
 const pollInterval = 5000;
+
+const nicknamePrefixes = [
+  '追风', '听雨', '看海', '数星星', '踏浪', '捡贝壳', '晒太阳', '等日出',
+  '爱唱歌', '弹琴', '哼小调', '写歌', '打节拍', '跳舞', '听歌', '吹口哨',
+  '贪吃', '偷吃糖', '烤面包', '喝奶茶', '吃夜宵', '泡茶', '煮面', '等开饭',
+  '犯困', '打盹', '做梦', '睡不醒', '打哈欠', '伸懒腰', '发呆', '慢悠悠',
+  '迷路', '散步', '远行', '冒险', '兜风', '搭便车', '放风筝', '荡秋千',
+  '画画', '折纸', '写诗', '寄信', '读故事', '拍照', '种花', '吹泡泡',
+  '软乎乎', '圆滚滚', '暖洋洋', '毛茸茸', '甜丝丝', '亮闪闪', '静悄悄', '轻飘飘',
+  '好奇', '害羞', '爱笑', '淘气', '勇敢', '温柔', '乐呵呵', '蹦蹦跳'
+];
+const nicknameSuffixes = [
+  '小云朵', '小星星', '月牙', '小太阳', '雨滴', '雪花', '彩虹', '流星',
+  '小笼包', '汤圆', '小馒头', '糯米团', '饭团', '小年糕', '布丁', '泡芙',
+  '棉花糖', '小饼干', '甜甜圈', '可颂', '奶黄包', '小丸子', '曲奇', '蛋挞',
+  '小猫', '柴犬', '垂耳兔', '小熊', '小狐狸', '小松鼠', '小刺猬', '小浣熊',
+  '海獭', '小海豹', '鲸鱼', '小企鹅', '水母', '小海豚', '小金鱼', '海星',
+  '小麻雀', '白鸽', '小黄鸭', '小鹿', '羊驼', '猫头鹰', '小熊猫', '仓鼠',
+  '小音符', '八音盒', '琴键', '小铃铛', '风铃', '小鼓手', '小歌手', '调音师',
+  '小柠檬', '小橘子', '水蜜桃', '小草莓', '小蘑菇', '蒲公英', '向日葵', '四叶草'
+];
+
+export function randomNickname(random = Math.random) {
+  const pick = words => words[Math.floor(random() * words.length)];
+  return `${pick(nicknamePrefixes)}的${pick(nicknameSuffixes)}`;
+}
 
 export function validMessage(value) {
   return value && typeof value.id === 'string' && value.id.length <= 100 && typeof value.name === 'string' && value.name.length <= 16 && typeof value.text === 'string' && value.text.length <= 500 && Number.isSafeInteger(value.time) && value.time >= 0;
@@ -30,8 +57,9 @@ export function initChatRoom(dialog, { storage, endpoint = CHAT_API, request = f
   let cursor = null, pollDelay = pollInterval, background = false;
   const storedOwn = storage.read(ownKey, []);
   const ownIds = new Set([...(Array.isArray(storedOwn) ? storedOwn.filter(value => typeof value === 'string') : []), ...ownMessages.map(message => message.id)]);
-  const storedName = storage.read('luoty.chat.nickname.v1', '');
-  nickname.value = typeof storedName === 'string' ? storedName.slice(0, 16) : '';
+  const storedName = storage.read(nicknameKey, '');
+  nickname.placeholder = randomNickname();
+  nickname.value = typeof storedName === 'string' && storedName !== '路过的小云朵' ? storedName.slice(0, 16) : '';
   let clientId;
   try { clientId = sessionStorage.getItem('luoty.chat.client') || crypto.randomUUID();sessionStorage.setItem('luoty.chat.client', clientId); }
   catch { clientId = crypto.randomUUID(); }
@@ -169,7 +197,7 @@ export function initChatRoom(dialog, { storage, endpoint = CHAT_API, request = f
     event.preventDefault();
     if (busy) return;
     const originalText = input.value.trim();
-    const originalName = nickname.value.trim() || '路过的小云朵';
+    const originalName = nickname.value.trim() || nickname.placeholder;
     if (!originalText || originalText.length > 500 || originalName.length > 16) return;
     const checked = moderateMessage({ name: originalName, text: originalText });
     if (checked.error) {
@@ -177,8 +205,8 @@ export function initChatRoom(dialog, { storage, endpoint = CHAT_API, request = f
       field.setCustomValidity(checked.error);field.reportValidity();return;
     }
     const { name, text } = checked;
-    if (nickname.value.trim()) nickname.value = name;
-    storage.write('luoty.chat.nickname.v1', name);
+    nickname.value = nickname.value.trim() ? name : '';
+    storage.write(nicknameKey, nickname.value);
     const share = choice === 'cloud' && mode === 'cloud';
     if (!pending || pending.text !== text || pending.name !== name || pending.share !== share) pending = { id: crypto.randomUUID(), name, text, share };
     const message = { id: pending.id, name, text, time: Date.now() };
