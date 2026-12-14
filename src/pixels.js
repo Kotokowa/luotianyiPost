@@ -1,6 +1,8 @@
 import { loadAssetImage } from './image-sources.js';
+import { RULES } from './engine.js';
 
 const character = new Image();
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 export const characterReady = loadAssetImage(character, new URL('../assets/tianyi-run.webp', import.meta.url).href).then(() => character.decode());
 
 export function drawTianyi(ctx, x, y, { scale = 1, frame = 0, jumping = false, ducking = false } = {}) {
@@ -36,9 +38,10 @@ export function drawBun(ctx, x, y, scale = 1) {
   ctx.fillStyle = '#b4b39a';ctx.fillRect(13,15,4,1);ctx.restore();
 }
 
-export function drawObstacle(ctx, item, time = 0) {
+export function drawObstacle(ctx, item, time = 0, scroll = 0) {
   const { x, y, type, hit } = item;
-  ctx.save();ctx.translate(Math.round(x), Math.round(y));ctx.globalAlpha = hit ? .4 : 1;
+  ctx.save();ctx.translate(Math.round(x - scroll), Math.round(y));
+  if (hit) ctx.globalAlpha *= .4;
   if (type === 'cloud') {
     const flap = Math.sin(time * 14) > 0 ? -3 : 2;
     ctx.fillStyle = '#4192c5';
@@ -70,7 +73,7 @@ function blend(day, night, amount) {
   return `rgb(${day.map((value, i) => Math.round(value + (night[i] - value) * amount)).join(',')})`;
 }
 
-export function drawLandscape(ctx, width, height, distance = 0, time = 0, night = 0) {
+export function drawLandscape(ctx, width, height, distance = 0, time = 0, night = 0, motion = 0) {
   const ground = height - 65;
   ctx.fillStyle=blend([222,245,255],[10,19,37],night);ctx.fillRect(0,0,width,height);
   ctx.fillStyle=blend([255,243,196],[214,238,255],night);
@@ -88,33 +91,58 @@ export function drawLandscape(ctx, width, height, distance = 0, time = 0, night 
   }
   for(let i=0;i<6;i++) {
     const spacing=width/3+80;
-    const x=((i*spacing-distance*.16+width*4)%(width+spacing))-90;
+    const period=width+spacing;
+    const x=((i*spacing-distance*.16+width*4)%period+period)%period-90;
     drawCloud(ctx,x,25+(i%3)*30,.5+(i%2)*.22,.48-night*.3);
   }
   ctx.fillStyle=blend([190,227,240],[27,48,70],night);
   for(let i=0;i<8;i++) {
-    const x=((i*200-distance*.25+4000)%(width+260))-160;
+    const period=width+260;
+    const x=((i*200-distance*.25+4000)%period+period)%period-160;
     ctx.fillRect(x,ground-30-(i%3)*12,120,50);ctx.fillRect(x+20,ground-48-(i%3)*12,80,35);ctx.fillRect(x+40,ground-57-(i%3)*12,40,20);
   }
   ctx.fillStyle=blend([80,165,185],[70,128,160],night);ctx.fillRect(0,ground,width,4);
   ctx.fillStyle=blend([160,218,213],[38,80,95],night);ctx.fillRect(0,ground+4,width,7);
   ctx.fillStyle=blend([235,249,250],[20,36,52],night);ctx.fillRect(0,ground+11,width,54);
+  ctx.save();
+  ctx.globalAlpha=1-motion*.6;
   ctx.fillStyle=blend([111,188,188],[78,125,142],night);
   for(let i=0;i<Math.ceil(width/28)+2;i++){const x=i*28-distance%28;ctx.fillRect(x,ground+4,3,3);}
-  for(let i=0;i<Math.ceil(width/80)+2;i++) {
-    const x=i*80-distance%80;ctx.fillStyle=blend([173,211,222],[50,74,92],night);ctx.fillRect(x,ground+24+(i%3)*8,5,2);ctx.fillRect(x+29,ground+39-(i%3)*5,3,2);
+  ctx.fillStyle=blend([173,211,222],[50,74,92],night);
+  for(let mark=Math.floor(distance/80);mark*80-distance<width;mark++) {
+    const left=mark*80-distance;
+    ctx.fillRect(left,ground+24+(mark%3)*8,5,2);
+    ctx.fillRect(left+29,ground+39-(mark%3)*5,3,2);
   }
-  for(let i=0;i<Math.ceil(width/170)+2;i++) {
-    const x=i*170-distance%170;ctx.fillStyle=blend([79,166,151],[70,129,132],night);ctx.fillRect(x,ground-9,2,9);ctx.fillRect(x-3,ground-5,3,2);ctx.fillStyle=i%2?'#6cf':'#d4f6ff';ctx.fillRect(x-2,ground-11,6,4);ctx.fillRect(x,ground-13,2,8);
+  const stem=blend([79,166,151],[70,129,132],night);
+  for(let flower=Math.floor(distance/170);flower*170-distance<width+3;flower++) {
+    const left=flower*170-distance;
+    ctx.fillStyle=stem;ctx.fillRect(left,ground-9,2,9);ctx.fillRect(left-3,ground-5,3,2);
+    ctx.fillStyle=flower%2?'#6cf':'#d4f6ff';ctx.fillRect(left-2,ground-11,6,4);ctx.fillRect(left,ground-13,2,8);
   }
+  ctx.restore();
 }
 
-export function renderRunner(ctx, runner) {
-  const { width, height, time, distance, player } = runner;
-  drawLandscape(ctx,width,height,distance,time,runner.night);
+function drawItems(ctx, runner, scroll) {
+  for (const bun of runner.buns) drawBun(ctx, bun.x - scroll, bun.y);
+  for (const item of runner.obstacles) drawObstacle(ctx, item, runner.time, scroll);
+}
+
+export function renderRunner(ctx, runner, remainder = 0) {
+  const { width, height, time, player, speed } = runner;
+  const scroll = runner.state === 'running' ? speed * remainder : 0;
+  const distance = runner.distance + scroll;
+  const motion = Math.min(1, Math.max(0, (speed - 320) / (RULES.maxSpeed - 320)));
+  drawLandscape(ctx,width,height,distance,time,runner.night,motion);
   ctx.fillStyle=runner.night>.5?'#6cf3':'#4499b633';ctx.fillRect(Math.round(player.x+29),runner.ground+3,38,3);
-  for(const bun of runner.buns) drawBun(ctx,bun.x,bun.y);
-  for(const item of runner.obstacles) drawObstacle(ctx,item,time);
+  if (motion > 0 && runner.state === 'running' && !reducedMotion.matches) {
+    ctx.save();
+    ctx.translate(Math.ceil(4 * motion), 0);
+    ctx.globalAlpha = .14 * motion;
+    drawItems(ctx, runner, scroll);
+    ctx.restore();
+  }
+  drawItems(ctx, runner, scroll);
   if(runner.invincible<=0 || Math.floor(time*13)%2===0) drawTianyi(ctx,player.x,player.y,{frame:Math.floor(distance/18.4),jumping:!player.grounded,ducking:runner.ducking});
   if(runner.ducking && runner.state==='running') {
     ctx.fillStyle=runner.night>.5?'#94dbff':'#55b2d9';

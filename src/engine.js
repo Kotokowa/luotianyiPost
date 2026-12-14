@@ -1,23 +1,46 @@
-export const RULES = Object.freeze({ gravity: 1540, jump: -600, maxLives: 3, invincibility: 1.45, baseSpeed: 230, maxSpeed: 920, maxDensity: 2.1, fullBunScore: 15, playerHeight: 88, slideHeight: 34, obstacleGap: 1.45 });
+const speedCurve = [[0, 1], [1000, 1.5], [1500, 2], [3000, 3], [6000, 3.5], [8000, 4], [20000, 4.2]];
+const baseSpeed = 230;
+const maxPace = speedCurve.at(-1)[1];
+export const RULES = Object.freeze({ gravity: 1540, jump: -600, maxLives: 3, invincibility: 1.45, baseSpeed, maxSpeed: baseSpeed * maxPace, maxDensity: 2.1, fullBunScore: 15, playerHeight: 88, slideHeight: 34, obstacleGap: 1.45 });
+
+const mobileWidth = 600;
+const spawnMargin = 40;
+
+function scorePace(score) {
+  for (let index = 1; index < speedCurve.length; index++) {
+    const [end, endPace] = speedCurve[index];
+    if (score > end) continue;
+    const [start, startPace] = speedCurve[index - 1];
+    return startPace + (endPace - startPace) * (score - start) / (end - start);
+  }
+  return maxPace;
+}
 
 export function overlaps(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 }
 
 export class Runner {
-  constructor({ width = 960, height = 390, random = Math.random, onEvent = () => {} } = {}) {
+  constructor({ width = 960, height = 390, viewportWidth = width, random = Math.random, bunRandom = Math.random, onEvent = () => {} } = {}) {
     this.width = width;
     this.height = height;
+    this.viewportWidth = viewportWidth;
     this.random = random;
+    this.bunRandom = bunRandom;
     this.onEvent = onEvent;
     this.reset();
     this.state = 'idle';
   }
   get ground() { return this.height - 65; }
   get score() { return Math.floor(this.distance / 12) + this.bonusScore; }
-  get speed() { return Math.min(RULES.maxSpeed, RULES.baseSpeed + this.score * .42) * this.viewportPace; }
+  get speed() { return RULES.baseSpeed * this.pace * this.viewportPace; }
   get viewportPace() { return Math.min(1, Math.max(.66, this.width / 720)); }
-  get pace() { return Math.min(RULES.maxSpeed, RULES.baseSpeed + this.score * .42) / RULES.baseSpeed; }
+  get pace() {
+    const pace = scorePace(this.score);
+    if (this.viewportWidth > mobileWidth) return pace;
+    const mobilePace = 1 + (pace - 1) * 2 / (maxPace - 1);
+    return Math.floor(mobilePace * 10 + 1e-9) / 10;
+  }
   get density() { return 1 + Math.min(1, Math.max(0, (this.score - 300) / 1400)) * (RULES.maxDensity - 1); }
   get ducking() { return this.duckHeld && this.player.grounded; }
   get night() {
@@ -44,10 +67,11 @@ export class Runner {
     this.wasNight = false;
     this.onEvent('reset');
   }
-  resize(width, height) {
+  resize(width, height, viewportWidth = width) {
     const difference = height - this.height;
     this.width = width;
     this.height = height;
+    this.viewportWidth = viewportWidth;
     this.player.x = Math.min(100, width * .15);
     this.player.y += difference;
     for (const item of [...this.obstacles, ...this.buns, ...this.particles]) {
@@ -75,7 +99,22 @@ export class Runner {
     return { x: item.x - 3, y: item.y - 3, w: 34, h: 30 };
   }
   burst(x, y, color, count = 9) {
-    for (let i = 0; i < count; i++) this.particles.push({ x, y, vx: (this.random() - .5) * 150, vy: -35 - this.random() * 110, life: .6, color });
+    for (let i = 0; i < count; i++) this.particles.push({ x, y, vx: (Math.random() - .5) * 150, vy: -35 - Math.random() * 110, life: .6, color });
+  }
+  spawnBun() {
+    const elevation = this.bunRandom() < .5 ? 48 : 132;
+    const spawnX = this.width + spawnMargin;
+    const nextGap = this.obstacleTimer * this.speed;
+    const bun = { x: nextGap < spawnMargin ? this.width : spawnX, y: this.ground - elevation, w: 28, h: 24 };
+    const blocked = () => this.obstacles.some(item => overlaps(bun, {
+      x: item.x - 10, y: (item.baseY ?? item.y) - 7, w: item.w + 20, h: item.h + 14
+    }));
+    if (blocked()) {
+      bun.y = this.ground - (elevation === 48 ? 132 : 48);
+      if (blocked()) bun.y = this.ground - elevation;
+    }
+    this.buns.push(bun);
+    this.bunTimer = 4.4 + this.bunRandom() * 2.6;
   }
   step(dt) {
     if (this.state !== 'running') return;
@@ -106,19 +145,16 @@ export class Runner {
     }
     this.obstacleTimer -= dt;
     this.bunTimer -= dt;
-    if (this.obstacleTimer <= 0) {
+    const spawnX = this.width + spawnMargin;
+    if (this.obstacleTimer <= 0 && this.obstacles.every(item => item.x + item.w + this.speed * .35 <= spawnX)) {
       const flying = this.score >= 70 && this.random() < .38;
       const type = flying ? 'cloud' : this.random() < .52 ? 'fork' : 'knife';
       const h = flying ? 34 : type === 'fork' ? 45 : 41;
       const baseY = flying ? this.ground - (this.score >= 160 && this.random() < .25 ? 126 : 77) : this.ground - h;
-      this.obstacles.push({ x: this.width + 40, y: baseY, baseY, w: flying ? 64 : 32, h, type, hit: false, phase: this.random() * Math.PI * 2 });
+      this.obstacles.push({ x: spawnX, y: baseY, baseY, w: flying ? 64 : 32, h, type, hit: false, phase: this.random() * Math.PI * 2 });
       this.obstacleTimer = (RULES.obstacleGap + this.random() * .7) / this.density;
     }
-    if (this.bunTimer <= 0) {
-      const elevation = this.random() < .5 ? 48 : 132;
-      this.buns.push({ x: this.width + 40, y: this.ground - elevation, w: 28, h: 24, phase: this.random() * Math.PI * 2 });
-      this.bunTimer = 4.4 + this.random() * 2.6;
-    }
+    if (this.bunTimer <= 0) this.spawnBun();
     for (const o of this.obstacles) {
       o.x -= move;
       if (o.type === 'cloud' && Number.isFinite(o.baseY)) o.y = o.baseY + Math.sin(this.time * 4 + o.phase) * 3;

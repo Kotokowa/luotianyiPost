@@ -144,8 +144,8 @@ function sizeGame() {
   canvas.width = Math.max(320, Math.round(bounds.width));
   canvas.height = Math.round(bounds.height);
   ctx.imageSmoothingEnabled = false;
-  runner.resize(canvas.width, canvas.height);
-  renderRunner(ctx, runner);
+  runner.resize(canvas.width, canvas.height, window.innerWidth);
+  renderRunner(ctx, runner, accumulator);
   refreshGameTheme();
 }
 
@@ -159,7 +159,7 @@ function frame(timestamp) {
     while (accumulator >= 1 / 120) { runner.step(1 / 120); accumulator -= 1 / 120; }
     if (lastScore !== runner.score) { $('#score').textContent = number(runner.score); lastScore = runner.score; }
   }
-  renderRunner(ctx, runner);
+  renderRunner(ctx, runner, accumulator);
   refreshGameTheme();
   if (runner.state === 'running') animationId = requestAnimationFrame(frame);
 }
