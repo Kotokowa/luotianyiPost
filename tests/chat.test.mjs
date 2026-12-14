@@ -81,6 +81,9 @@ test('legacy defaults become a page-local nickname shared by cloud and private s
   await chat.submit('分享');
   assert.equal(JSON.parse(chat.requests.find(request => request.method === 'POST').body).name, displayed);
   chat.room.close();chat.room.open();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(chat.node('#chat-loading').hidden, true);
+  assert.equal(nickname.placeholder, displayed);
   chat.local.events.get('click')();
   await chat.submit('只留本地');
   assert.equal(chat.values.get('luoty.chat.messages.v1')[0].name, displayed);
