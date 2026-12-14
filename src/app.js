@@ -1,4 +1,5 @@
-import { Runner } from './engine.js';
+import { Runner, RULES } from './engine.js';
+import { createResultWriter } from './runner-copy.js';
 import { characterReady, drawLandscape, drawTianyi, drawBun, drawObstacle, renderRunner } from './pixels.js';
 import { initPaintRoom } from './paint.js';
 import { initChatRoom } from './chat.js';
@@ -36,6 +37,8 @@ const canvas = $('#game-canvas');
 const ctx = canvas.getContext('2d');
 ctx.imageSmoothingEnabled = false;
 const runner = new Runner({ onEvent: handleGameEvent });
+const writeResult = createResultWriter();
+let result, bestAtStart = best, bunsCaught = 0;
 let accumulator = 0;
 let lastFrame = 0;
 let animationId = 0;
@@ -76,15 +79,19 @@ function saveBest() {
 }
 
 function handleGameEvent(event) {
-  if (event === 'heal' || event === 'full') showToast(event === 'heal' ? '热乎乎的，爱心 +1 ♥' : '快乐满格，肚肚也满格 ♡');
+  if (event === 'heal' || event === 'full') {
+    bunsCaught++;
+    showToast(event === 'heal' ? '热乎乎的，爱心 +1 ♥' : `小笼包 +${RULES.fullBunScore} 分`);
+  }
   if (event === 'hurt') showToast('哎呀～拍拍灰，继续跑！');
   if (event === 'over') {
     releaseControls();
     clearTimeout(toastTimer);
     $('#game-toast').classList.remove('visible');
-    const record = runner.score > best;
+    const record = runner.score > bestAtStart && runner.score >= best;
     saveBest();
-    showOverlay('over', record);
+    result = writeResult({ record, buns: bunsCaught, saved: storage.available });
+    showOverlay('over');
     $('#pause-game').disabled = true;
   }
   if (event !== 'jump' && event !== 'reset') refreshHUD();
@@ -97,19 +104,20 @@ function showToast(message) {
   toastTimer = setTimeout(() => $('#game-toast').classList.remove('visible'), 1600);
 }
 
-function showOverlay(mode, record = false) {
+function showOverlay(mode) {
+  gameDialog.dataset.state = mode;
   $('#game-overlay').hidden = false;
   const over = mode === 'over';
   const paused = mode === 'paused';
   $('#overlay-icon').textContent = over ? '✧' : paused ? '☁' : '✦';
-  $('#overlay-title').textContent = over ? (record ? '新纪录！小洛超棒的～' : '跑累啦，歇一小会儿～') : paused ? '风也在等你呢' : '风刚好，一起跑跑？';
-  $('#overlay-text').textContent = over ? '每一步，都是一份小小的勇气。' : paused ? '准备好了，就继续追风吧。' : '刀叉跳过去，低飞云团蹲着躲，小笼包记得接住～';
-  $('#start-game').replaceChildren(document.createTextNode(over ? '再跑一次 ' : paused ? '继续追风 ' : '出发啦 '));
+  $('#overlay-title').textContent = over ? result.title : paused ? '中场休息' : '小洛，预备——';
+  $('#overlay-text').textContent = over ? result.text : paused ? '小洛摘下一边耳机，分你听一听。' : `跳过刀叉，滑过低云。\n小笼包补一颗心，满心时加 ${RULES.fullBunScore} 分。`;
+  $('#start-game').replaceChildren(document.createTextNode(over ? '再跑一次 ' : paused ? '继续跑 ' : '出发啦 '));
   const arrow = document.createElement('span');arrow.textContent = '→';$('#start-game').append(arrow);
   $('#result-score').hidden = !over;
   $('#result-score').textContent = `${number(runner.score)} 分`;
   $('#storage-note').hidden = !over;
-  $('#storage-note').textContent = storage.available ? '小纪录只住在这台设备的浏览器里哦，清理数据会丢失，记得保存一份～' : '浏览器的小口袋暂时打不开，纪录没能存住，记得下载一份带走～';
+  $('#storage-note').textContent = over ? result.note : '';
   $('#save-record').hidden = !over;
   if (over) $('#start-game').focus({ preventScroll: true });
 }
@@ -117,7 +125,8 @@ function showOverlay(mode, record = false) {
 function startGame() {
   releaseControls();
   if (runner.state === 'paused') runner.state = 'running';
-  else { runner.reset(); lastScore = -1; }
+  else { runner.reset(); lastScore = -1;bestAtStart = best;bunsCaught = 0; }
+  gameDialog.dataset.state = 'running';
   $('#game-overlay').hidden = true;
   $('#game-toast').classList.remove('visible');
   $('#pause-game').disabled = false;
@@ -132,6 +141,8 @@ function pauseGame() {
   if (runner.state === 'running') {
     releaseControls();
     runner.state = 'paused';
+    clearTimeout(toastTimer);
+    $('#game-toast').classList.remove('visible');
     saveBest();showOverlay('paused');
     $('#pause-game').textContent = '▷';
     $('#pause-game').setAttribute('aria-label', '继续游戏');
@@ -210,7 +221,7 @@ window.addEventListener('pagehide', saveBest);
 new ResizeObserver(sizeGame).observe(canvas);
 
 $('#save-record').addEventListener('click', () => {
-  const content = `洛的小天地 · 小洛快跑\n\n本次成绩：${runner.score}\n本机最高分：${best}\n保存时间：${new Date().toLocaleString('zh-CN')}\n\n每一步，都是一份小小的勇气。\nhttps://luoty.vip\n`;
+  const content = `洛的小天地 · 小洛快跑\n\n本次成绩：${runner.score}\n本机最高分：${best}\n保存时间：${new Date().toLocaleString('zh-CN')}\n\n${result.title}\n${result.text}\nhttps://luoty.vip\n`;
   const url = URL.createObjectURL(new Blob([content], { type: 'text/plain;charset=utf-8' }));
   const link = document.createElement('a');link.href = url;link.download = `小洛的跑跑纪录-${best}.txt`;link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);

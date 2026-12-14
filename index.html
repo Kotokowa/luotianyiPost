@@ -62,9 +62,28 @@
   <dialog id="game-dialog" class="app-dialog game-dialog" aria-labelledby="game-title">
     <div class="dialog-heading"><div><span class="eyebrow">CATCH THE LITTLE JOYS</span><h2 id="game-title">小洛快跑 <span>✦</span></h2></div><div class="dialog-actions"><button class="icon-button" id="pause-game" aria-label="暂停游戏" disabled>Ⅱ</button><button class="icon-button close-dialog" aria-label="关闭游戏">×</button></div></div>
     <div class="game-hud"><div id="hearts" class="hearts" aria-label="生命 3 / 3"></div><div class="scores"><span>最高 <b id="best-score">00000</b></span><span>本次 <b id="score">00000</b></span></div></div>
-    <div class="game-stage"><canvas id="game-canvas" width="960" height="390" tabindex="0" aria-label="小洛快跑。空格或向上键跳跃，按住 Ctrl 或向下键滑行，松开站起。手机可用下方按钮操作。"></canvas><div class="game-overlay" id="game-overlay"><span class="overlay-icon" id="overlay-icon">✦</span><h3 id="overlay-title">风刚好，一起跑跑？</h3><p id="overlay-text">刀叉跳过去，低飞云团蹲着躲，小笼包记得接住～</p><p class="result-score" id="result-score" hidden></p><button class="primary-button" id="start-game" disabled>出发啦 <span>→</span></button><p id="storage-note" class="storage-note" hidden></p><button class="text-button" id="save-record" hidden>把成绩装进口袋 ↓</button></div><div class="game-toast" id="game-toast" aria-live="polite"></div></div>
-    <div class="game-controls"><span>刀叉跳一跳，低云弯弯腰～</span><div><button type="button" id="slide-game" class="control-button" aria-pressed="false">↓ 按住滑行</button><button type="button" id="jump-game" class="control-button jump-button">↑ 跳起来</button></div></div>
-    <div class="game-instructions"><span><kbd>空格</kbd> / <kbd>↑</kbd> / 点画面，跳起来</span><span>按住 <kbd>Ctrl</kbd> / <kbd>↓</kbd> 滑行 · <kbd>P</kbd> 暂停</span><span><span class="instruction-heart">♥</span> 小笼包 +1 颗心 · 最多 3 颗</span></div>
+    <div class="game-stage">
+      <canvas id="game-canvas" width="960" height="390" tabindex="0" aria-label="小洛快跑，点击画面跳跃"></canvas>
+      <div class="game-overlay" id="game-overlay">
+        <span class="overlay-icon" id="overlay-icon" aria-hidden="true">✦</span>
+        <h3 id="overlay-title">小洛，预备——</h3>
+        <p id="overlay-text"></p>
+        <p class="result-score" id="result-score" hidden></p>
+        <button class="primary-button" id="start-game" disabled>出发啦 <span>→</span></button>
+        <p id="storage-note" class="storage-note" hidden></p>
+        <button class="text-button" id="save-record" hidden>下载成绩单 ↓</button>
+      </div>
+      <div class="game-toast" id="game-toast" aria-live="polite"></div>
+    </div>
+    <div class="game-instructions">
+      <span><kbd>空格</kbd> / <kbd>↑</kbd> 或点画面跳跃</span>
+      <span><kbd>P</kbd> 暂停 / 继续</span>
+      <span><kbd>Ctrl</kbd> / <kbd>↓</kbd> 按住滑行</span>
+    </div>
+    <div class="game-controls">
+      <button type="button" id="slide-game" class="control-button" aria-pressed="false">↓ 按住滑行</button>
+      <button type="button" id="jump-game" class="control-button jump-button">↑ 跳起来</button>
+    </div>
   </dialog>
   <dialog id="paint-dialog" class="app-dialog paint-dialog" aria-labelledby="paint-title">
     <div class="dialog-heading"><div><span class="eyebrow">A PIXEL OF INSPIRATION</span><h2 id="paint-title">小洛涂色室 <span>✦</span></h2></div><button type="button" class="icon-button close-dialog" aria-label="关闭涂色室">×</button></div>
